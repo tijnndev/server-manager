@@ -91,6 +91,7 @@ services:
       - ./roundcube/mailstate:/var/mail-state
       - ./roundcube/maillogs:/var/log/mail
       - ./roundcube/config:/tmp/docker-mailserver
+      - ./roundcube/postfix-main.cf:/tmp/docker-mailserver/postfix-main.cf:ro
     healthcheck:
       test: ["CMD-SHELL", "ss -lntp | grep -q ':993'"]
       interval: 10s

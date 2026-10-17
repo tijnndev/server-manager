@@ -60,7 +60,26 @@ func (c Client) List() ([]string, error) {
 }
 
 func (c Client) Add(email, password string) error {
-	return c.mutate("add", email, password)
+	if err := c.mutate("add", email, password); err != nil {
+		return err
+	}
+	return c.waitDeliverable(email, 30*time.Second)
+}
+
+// waitDeliverable blocks until Postfix accepts mail for email. docker-mailserver
+// syncs new accounts asynchronously; until then inbound mail is rejected.
+func (c Client) waitDeliverable(email string, timeout time.Duration) error {
+	deadline := time.Now().Add(timeout)
+	for {
+		out, err := run(10*time.Second, "exec", c.name(), "postmap", "-q", email, "texthash:/etc/postfix/vmailbox")
+		if err == nil && strings.TrimSpace(string(out)) != "" {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("account created, but mail server has not picked it up yet; wait a moment before using it")
+		}
+		time.Sleep(time.Second)
+	}
 }
 
 func (c Client) Update(email, password string) error {
