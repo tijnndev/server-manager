@@ -23,10 +23,17 @@ func Render(domains []model.Domain) string {
 			fmt.Fprintf(&b, `server {
     listen 80;
     server_name %s;
-    return 301 https://$host$request_uri;
+
+    location /.well-known/acme-challenge/ {
+        root %s;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
 }
 
-`, d.Hostname)
+`, d.Hostname, AcmeWebroot)
 			fmt.Fprintf(&b, `server {
     listen 443 ssl;
     server_name %s;
@@ -61,6 +68,10 @@ func Render(domains []model.Domain) string {
     listen 80;
     server_name %s;
 
+    location /.well-known/acme-challenge/ {
+        root %s;
+    }
+
     location / {
         proxy_pass http://127.0.0.1:%d;
         proxy_http_version 1.1;
@@ -72,10 +83,13 @@ func Render(domains []model.Domain) string {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 }
-`, d.Hostname, d.UpstreamPort)
+`, d.Hostname, AcmeWebroot, d.UpstreamPort)
 	}
 	return b.String()
 }
+
+// AcmeWebroot is where HTTP-01 challenge files are served from (port 80 blocks).
+const AcmeWebroot = "/var/www/certbot"
 
 func certExists(hostname string) bool {
 	_, err := os.Stat(filepath.Join("/etc/letsencrypt/live", hostname, "fullchain.pem"))
@@ -195,7 +209,10 @@ func EnsureCert(hostname, email string) error {
 	if _, err := os.Stat(filepath.Join("/etc/letsencrypt/live", hostname, "fullchain.pem")); err == nil {
 		return nil
 	}
-	args := []string{"--nginx", "-d", hostname, "--non-interactive", "--agree-tos", "--keep-until-expiring"}
+	if err := os.MkdirAll(AcmeWebroot, 0o755); err != nil {
+		return err
+	}
+	args := []string{"certonly", "--webroot", "-w", AcmeWebroot, "-d", hostname, "--non-interactive", "--agree-tos", "--keep-until-expiring"}
 	if email != "" {
 		args = append(args, "-m", email)
 	} else {
