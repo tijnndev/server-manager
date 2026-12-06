@@ -182,7 +182,10 @@ func (s *Supervisor) handleEvent(msg events.Message) {
 	switch msg.Action {
 	case "start", "restart":
 		status = "running"
-	case "die", "stop", "kill", "oom":
+	case "die", "oom":
+		// "kill" and "stop" are not terminal: "kill" fires for any signal
+		// (e.g. SIGHUP reloads) and the container keeps running. "die" follows
+		// when the container really exits.
 		status = "exited"
 	case "destroy":
 		status = "missing"

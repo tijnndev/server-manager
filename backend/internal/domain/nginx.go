@@ -31,8 +31,12 @@ func Render(domains []model.Domain) string {
 
     ssl_certificate /etc/letsencrypt/live/%s/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/%s/privkey.pem;
-    include /etc/letsencrypt/options-ssl-nginx.conf;
 `, d.Hostname, d.Hostname, d.Hostname)
+			if _, err := os.Stat("/etc/letsencrypt/options-ssl-nginx.conf"); err == nil {
+				b.WriteString("    include /etc/letsencrypt/options-ssl-nginx.conf;\n")
+			} else {
+				b.WriteString("    ssl_protocols TLSv1.2 TLSv1.3;\n    ssl_session_cache shared:le_nginx_SSL:10m;\n    ssl_session_timeout 1440m;\n    ssl_prefer_server_ciphers off;\n")
+			}
 			if _, err := os.Stat("/etc/letsencrypt/ssl-dhparams.pem"); err == nil {
 				b.WriteString("    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;\n")
 			}
