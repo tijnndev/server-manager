@@ -262,8 +262,11 @@ func EnsureCert(hostname, email, cloudflareToken string) error {
 	var args []string
 	if cloudflareToken != "" {
 		creds := "/etc/letsencrypt/cloudflare.ini"
+		if err := os.MkdirAll(filepath.Dir(creds), 0o755); err != nil {
+			return fmt.Errorf("cannot create %s: %v", filepath.Dir(creds), err)
+		}
 		if err := os.WriteFile(creds, []byte("dns_cloudflare_api_token = "+cloudflareToken+"\n"), 0o600); err != nil {
-			return err
+			return fmt.Errorf("cannot write %s: %v", creds, err)
 		}
 		_ = os.Chmod(creds, 0o600)
 		args = []string{"certonly", "--dns-cloudflare", "--dns-cloudflare-credentials", creds,
