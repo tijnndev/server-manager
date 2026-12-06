@@ -34,7 +34,7 @@ func TestRestartTargetsPublishedService(t *testing.T) {
 	}
 }
 
-func TestRebuildViteUsesNoCache(t *testing.T) {
+func TestRebuildAlwaysUpBuild(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "compose.yaml"), []byte("services:\n  app:\n    build: .\n    ports: [\"80:80\"]\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -46,10 +46,7 @@ func TestRebuildViteUsesNoCache(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(steps) != 2 || steps[0][0] != "build" || steps[0][1] != "--no-cache" {
-		t.Fatalf("build step: %#v", steps)
-	}
-	if steps[1][0] != "up" || !containsArg(steps[1], "--force-recreate") {
-		t.Fatalf("up step: %#v", steps[1])
+	if len(steps) != 1 || steps[0][0] != "up" || !containsArg(steps[0], "-d") || !containsArg(steps[0], "--build") || !containsArg(steps[0], "--force-recreate") {
+		t.Fatalf("rebuild steps: %#v", steps)
 	}
 }

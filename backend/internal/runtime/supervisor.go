@@ -395,13 +395,10 @@ func actionSteps(dir, file, action string) ([][]string, time.Duration, error) {
 		// Removes containers, networks and named volumes (data is deleted).
 		return [][]string{{"down", "-v", "--remove-orphans"}}, 3 * time.Minute, nil
 	case "rebuild":
-		build := []string{"build"}
-		if dockerfileBuildsApp(dir) {
-			build = append(build, "--no-cache")
-		}
+		// Always `docker compose up -d --build`; --force-recreate makes sure
+		// containers are recreated and re-read env_file.
 		return [][]string{
-			build,
-			{"up", "-d", "--force-recreate", "--remove-orphans"},
+			{"up", "-d", "--build", "--force-recreate", "--remove-orphans"},
 		}, 15 * time.Minute, nil
 	default:
 		return nil, 0, fmt.Errorf("unknown action %s", action)
@@ -420,24 +417,6 @@ func publishedServices(dir, file string) []string {
 		}
 	}
 	return names
-}
-
-func dockerfileBuildsApp(dir string) bool {
-	matches, err := filepath.Glob(filepath.Join(dir, "Dockerfile*"))
-	if err != nil {
-		return false
-	}
-	for _, path := range matches {
-		b, err := os.ReadFile(path)
-		if err != nil {
-			continue
-		}
-		text := strings.ToLower(string(b))
-		if strings.Contains(text, "npm run build") || strings.Contains(text, "pnpm run build") || strings.Contains(text, "yarn build") || strings.Contains(text, "vite build") {
-			return true
-		}
-	}
-	return false
 }
 
 func containsArg(args []string, want string) bool {
