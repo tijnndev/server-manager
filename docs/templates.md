@@ -37,6 +37,12 @@ volumes:              # optional top-level compose volumes
   data: {}
 ```
 
+### Multi-file projects
+
+- `files:` maps a relative path to its content; written into the stack dir at creation.
+- `{{secret:NAME}}` in a file is replaced with a random hex secret (same NAME = same value).
+- Service keys `context` (build context dir), `buildArgs`, `envFile` map to compose `build`, `build.args`, `env_file`.
+
 ### Field keys
 
 A field's `key` controls what the value overrides at creation time:
@@ -67,6 +73,7 @@ upstream when publishing a domain.
 | `vite-dev`    | Vite dev       | `node:22` dev server with HMR on port 5173.                  |
 | `vite-static` | Vite static    | Builds with `node:22`, serves output with `nginx:alpine`.    |
 | `build-vite`  | Vite build     | Multi-stage Dockerfile (Node 22 build → httpd) for Vite apps.|
+| `react-go`    | React + Go     | Full stack: Vite SPA, Go API (`/api/v1`), Postgres, nginx edge on one port. |
 | `mariadb`     | MariaDB        | `mariadb:11` with a persistent volume and root password field. |
 | `minecraft`   | Minecraft      | `itzg/minecraft-server` with persistent world data.          |
 

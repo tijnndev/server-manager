@@ -71,6 +71,40 @@ func TestBuiltinTemplates(t *testing.T) {
 	}
 }
 
+func TestReactGoTemplate(t *testing.T) {
+	raws, err := LoadDir("../../../templates")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tpl, err := Parse(raws["react-go"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	compose, _, _, err := Render(tpl, nil, map[string]int{"nginx": 18000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(compose)
+	for _, want := range []string{"build: ./backend", "VITE_API_BASE_URL: /api/v1", "env_file:", "18000:80"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("compose missing %q: %s", want, text)
+		}
+	}
+	files, err := RenderFiles(tpl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := files[".env"]
+	if strings.Contains(env, "{{secret:") || !strings.Contains(env, "POSTGRES_PASSWORD=") {
+		t.Fatalf("env not rendered: %s", env)
+	}
+	for _, p := range []string{"backend/main.go", "frontend/src/App.tsx", "nginx/default.conf"} {
+		if files[p] == "" {
+			t.Fatalf("missing file %s", p)
+		}
+	}
+}
+
 func TestParseComposeYAML(t *testing.T) {
 	dir := t.TempDir()
 	path := dir + "/compose.yaml"

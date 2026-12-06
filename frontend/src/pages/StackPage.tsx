@@ -731,6 +731,23 @@ function Git({ name }: { name: string }) {
             {pulling ? <Spinner /> : <GitBranch />}
             Pull
           </button>
+          <button
+            className="btn btn-danger"
+            disabled={pulling}
+            onClick={() => {
+              if (!window.confirm("Unlink this git repository? Files are kept; only the .git directory is removed.")) return;
+              setError("");
+              api.gitUnlink(name)
+                .then(() => {
+                  setOutput("");
+                  refresh();
+                })
+                .catch((err: Error) => setError(err.message));
+            }}
+          >
+            <X />
+            Unlink
+          </button>
         </div>
       )}
       <form

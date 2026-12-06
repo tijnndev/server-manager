@@ -131,6 +131,7 @@ export const api = {
       error?: string;
     }>(`/api/stacks/${name}/git`),
   gitPull: (name: string) => req<{ output: string }>(`/api/stacks/${name}/git/pull`, { method: "POST" }),
+  gitUnlink: (name: string) => req(`/api/stacks/${name}/git`, { method: "DELETE" }),
   gitClone: (name: string, url: string) =>
     req<{ output: string }>(`/api/stacks/${name}/git/clone`, { method: "POST", body: JSON.stringify({ url }) }),
   domains: (name: string) => req<Domain[]>(`/api/stacks/${name}/domains`),

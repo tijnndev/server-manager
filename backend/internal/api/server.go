@@ -87,6 +87,7 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("POST /api/stacks/{name}/files/rename", a.renameFile)
 	mux.HandleFunc("POST /api/stacks/{name}/files/upload", a.upload)
 	mux.HandleFunc("GET /api/stacks/{name}/git", a.gitStatus)
+	mux.HandleFunc("DELETE /api/stacks/{name}/git", a.gitUnlink)
 	mux.HandleFunc("POST /api/stacks/{name}/git/pull", a.gitPull)
 	mux.HandleFunc("POST /api/stacks/{name}/git/clone", a.gitClone)
 	mux.HandleFunc("GET /api/stacks/{name}/domains", a.listDomains)

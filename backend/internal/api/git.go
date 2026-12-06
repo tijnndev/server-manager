@@ -46,6 +46,13 @@ func (a *App) gitOverview(dir string) gitOverview {
 		ov.Remote = strings.TrimSpace(remote)
 	}
 	ov.Branch = a.currentBranch(dir)
+	if !a.hasCommits(dir) {
+		if status, err := a.runGit(dir, "status", "--porcelain"); err == nil {
+			ov.LocalChanges = parsePorcelain(status)
+		}
+		ov.Error = "Repository has no commits yet. Press Pull to check out the remote branch."
+		return ov
+	}
 	if commit, err := a.runGit(dir, "rev-parse", "--short", "HEAD"); err == nil {
 		ov.Commit = strings.TrimSpace(commit)
 	}
@@ -60,8 +67,32 @@ func (a *App) gitOverview(dir string) gitOverview {
 	return ov
 }
 
+func (a *App) hasCommits(dir string) bool {
+	_, err := a.runGit(dir, "rev-parse", "--verify", "-q", "HEAD")
+	return err == nil
+}
+
+// checkoutUnborn handles a repo without commits (e.g. `git init` + remote):
+// fetch the remote default branch and check it out.
+func (a *App) checkoutUnborn(dir string) (string, error) {
+	branch := ""
+	if sym, err := a.runGitTimeout(dir, 30*time.Second, "ls-remote", "--symref", "origin", "HEAD"); err == nil {
+		branch = parseHeadSymref(sym)
+	}
+	if branch == "" {
+		branch = a.currentBranch(dir)
+	}
+	if out, err := a.runGitTimeout(dir, 2*time.Minute, "fetch", "origin"); err != nil {
+		return out, err
+	}
+	return a.runGit(dir, "checkout", "-B", branch, "--track", "origin/"+branch)
+}
+
 func (a *App) syncOrigin(dir string) (string, error) {
 	a.ensureHTTPSOrigin(dir)
+	if !a.hasCommits(dir) {
+		return a.checkoutUnborn(dir)
+	}
 	branch := a.currentBranch(dir)
 	if out, err := a.runGitTimeout(dir, 2*time.Minute, "fetch", "origin", branch); err != nil {
 		return out, err
@@ -113,6 +144,9 @@ func (a *App) ensureHTTPSOrigin(dir string) {
 
 func (a *App) currentBranch(dir string) string {
 	branch, err := a.runGit(dir, "rev-parse", "--abbrev-ref", "HEAD")
+	if err != nil {
+		branch, err = a.runGit(dir, "symbolic-ref", "--short", "HEAD")
+	}
 	branch = strings.TrimSpace(branch)
 	if err != nil || branch == "" || branch == "HEAD" {
 		return "main"

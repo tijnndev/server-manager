@@ -301,6 +301,29 @@ func (a *App) gitPull(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]string{"output": out})
 }
 
+// gitUnlink removes the .git directory; working files are kept.
+func (a *App) gitUnlink(w http.ResponseWriter, r *http.Request) {
+	user, ok := a.require(w, r)
+	if !ok {
+		return
+	}
+	st, ok := a.openStack(w, r, user)
+	if !ok {
+		return
+	}
+	gitDir := filepath.Join(st.Dir, ".git")
+	if info, err := os.Lstat(gitDir); err != nil || !info.IsDir() {
+		writeErr(w, 404, "no git repository in this stack")
+		return
+	}
+	if err := os.RemoveAll(gitDir); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	a.store.AddActivity(r.Context(), user.ID, st.Name, "git-unlink", "")
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
 func (a *App) gitClone(w http.ResponseWriter, r *http.Request) {
 	user, ok := a.require(w, r)
 	if !ok {
