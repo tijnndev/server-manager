@@ -89,7 +89,10 @@ func Render(domains []model.Domain) string {
 }
 
 // AcmeWebroot is where HTTP-01 challenge files are served from (port 80 blocks).
-const AcmeWebroot = "/var/www/certbot"
+// It lives under /etc/letsencrypt because that directory is bind-mounted from
+// the host (compose.nginx.yaml), so the host nginx and the panel's certbot see
+// the same files.
+const AcmeWebroot = "/etc/letsencrypt/webroot"
 
 func certExists(hostname string) bool {
 	_, err := os.Stat(filepath.Join("/etc/letsencrypt/live", hostname, "fullchain.pem"))
