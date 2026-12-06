@@ -16,7 +16,9 @@ import (
 func Render(domains []model.Domain) string {
 	var b strings.Builder
 	for _, d := range domains {
-		if d.TLS {
+		// Without a certificate on disk, serve plain HTTP so nginx -t passes
+		// and certbot can complete; the TLS block is rendered once the cert exists.
+		if d.TLS && certExists(d.Hostname) {
 			// HTTP -> HTTPS redirect
 			fmt.Fprintf(&b, `server {
     listen 80;
@@ -73,6 +75,11 @@ func Render(domains []model.Domain) string {
 `, d.Hostname, d.UpstreamPort)
 	}
 	return b.String()
+}
+
+func certExists(hostname string) bool {
+	_, err := os.Stat(filepath.Join("/etc/letsencrypt/live", hostname, "fullchain.pem"))
+	return err == nil
 }
 
 func SitePath(available, stack string) string {

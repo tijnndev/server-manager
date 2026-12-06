@@ -665,6 +665,8 @@ func (a *App) publish(w http.ResponseWriter, r *http.Request) {
 	if body.TLS {
 		if err := domain.EnsureCert(body.Hostname, settings.AcmeEmail); err != nil {
 			result.Warnings = append(result.Warnings, err.Error())
+		} else if err := domain.ApplyNginx(a.cfg.NginxAvailable, a.cfg.NginxEnabled, st.Name, next); err != nil {
+			result.Warnings = append(result.Warnings, err.Error())
 		} else {
 			result.TLS = true
 		}
