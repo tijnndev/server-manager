@@ -113,6 +113,11 @@ type Result struct {
 }
 
 func ApplyNginx(available, enabled, stack string, domains []model.Domain) error {
+	if len(domains) > 0 {
+		if err := hostNginxConnected(); err != nil {
+			return err
+		}
+	}
 	path := SitePath(available, stack)
 	link := filepath.Join(enabled, stack)
 	if len(domains) == 0 {
@@ -147,6 +152,30 @@ func ApplyNginx(available, enabled, stack string, domains []model.Domain) error 
 		return err
 	}
 	return reloadNginx()
+}
+
+// hostNginxConnected verifies the panel really shares the host's nginx. In the
+// container the host nginx is only reachable through the compose.nginx.yaml
+// overlay (bind mounts + pid: host). Without it, configs would be written into
+// the container only and silently never reach the host.
+func hostNginxConnected() error {
+	pidFile := os.Getenv("NGINX_PID")
+	if pidFile == "" {
+		return nil
+	}
+	hint := "host nginx is not connected to the panel; start the panel with: docker compose -f compose.yaml -f compose.nginx.yaml up -d --build"
+	b, err := os.ReadFile(pidFile)
+	if err != nil {
+		return fmt.Errorf("%s (cannot read %s: %v)", hint, pidFile, err)
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
+	if err != nil || pid <= 0 {
+		return fmt.Errorf("%s (%s is empty or invalid; is the host nginx running?)", hint, pidFile)
+	}
+	if _, err := os.Stat(filepath.Join("/proc", strconv.Itoa(pid))); err != nil {
+		return fmt.Errorf("%s (nginx pid %d is not visible; missing pid: host or nginx not running)", hint, pid)
+	}
+	return nil
 }
 
 func testNginx() error {
