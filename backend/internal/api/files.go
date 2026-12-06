@@ -137,6 +137,57 @@ func (a *App) deleteFile(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
+func (a *App) renameFile(w http.ResponseWriter, r *http.Request) {
+	user, ok := a.require(w, r)
+	if !ok {
+		return
+	}
+	st, ok := a.openStack(w, r, user)
+	if !ok {
+		return
+	}
+	var body struct {
+		From string `json:"from"`
+		To   string `json:"to"`
+	}
+	if err := readJSON(w, r, &body); err != nil {
+		writeErr(w, 400, "invalid json")
+		return
+	}
+	if body.From == "" || body.From == "." || body.To == "" || body.To == "." {
+		writeErr(w, 400, "invalid path")
+		return
+	}
+	from, err := safe.Join(st.Dir, body.From)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	to, err := safe.Join(st.Dir, body.To)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	if _, err := os.Stat(from); err != nil {
+		writeErr(w, 404, "source not found")
+		return
+	}
+	if _, err := os.Stat(to); err == nil {
+		writeErr(w, 409, "target already exists")
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	if err := os.Rename(from, to); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	a.store.AddActivity(r.Context(), user.ID, st.Name, "file-rename", body.From+" -> "+body.To)
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
 func (a *App) mkdir(w http.ResponseWriter, r *http.Request) {
 	user, ok := a.require(w, r)
 	if !ok {

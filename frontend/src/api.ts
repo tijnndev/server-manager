@@ -111,6 +111,8 @@ export const api = {
     req(`/api/stacks/${name}/files?path=${encodeURIComponent(path)}`, { method: "DELETE" }),
   mkdir: (name: string, path: string) =>
     req(`/api/stacks/${name}/files/mkdir`, { method: "POST", body: JSON.stringify({ path }) }),
+  renameFile: (name: string, from: string, to: string) =>
+    req(`/api/stacks/${name}/files/rename`, { method: "POST", body: JSON.stringify({ from, to }) }),
   upload: async (name: string, dir: string, file: File) => {
     const body = new FormData();
     body.set("file", file);

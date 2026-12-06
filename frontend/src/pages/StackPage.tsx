@@ -356,6 +356,46 @@ function Files({ name }: { name: string }) {
     }
   };
   const refresh = () => qc.invalidateQueries({ queryKey: ["files", name, path] });
+  const [menu, setMenu] = useState<{ x: number; y: number; entryName: string; dir: boolean } | null>(null);
+  const [renaming, setRenaming] = useState("");
+  const [renameValue, setRenameValue] = useState("");
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenu(null);
+    };
+    window.addEventListener("click", close);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("click", close);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menu]);
+
+  const startRename = (entryName: string) => {
+    setMenu(null);
+    setRenaming(entryName);
+    setRenameValue(entryName);
+  };
+  const commitRename = (oldName: string) => {
+    const next = renameValue.trim();
+    setRenaming("");
+    if (!next || next === oldName) return;
+    const from = path ? `${path}/${oldName}` : oldName;
+    const to = path ? `${path}/${next}` : next;
+    api.renameFile(name, from, to)
+      .then(() => {
+        if (file === from) setFile(to);
+        else if (file.startsWith(from + "/")) setFile(to + file.slice(from.length));
+        setError("");
+        refresh();
+      })
+      .catch((err: Error) => setError(err.message));
+  };
 
   const crumbs = path ? path.split("/") : [];
   const entries = (listing.data ?? []).slice().sort((a, b) => {
@@ -390,6 +430,34 @@ function Files({ name }: { name: string }) {
           <button className="btn btn-sm">
             <FolderPlus size={14} />
             Create
+          </button>
+        </form>
+        <form
+          className="row"
+          style={{ gap: 6 }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            const form = e.currentTarget;
+            const fname = String(new FormData(form).get("file") || "").trim();
+            if (!fname) return;
+            if (entries.some((x) => x.name === fname)) {
+              setError(`"${fname}" already exists`);
+              return;
+            }
+            const full = path ? `${path}/${fname}` : fname;
+            api.writeFile(name, full, "")
+              .then(() => {
+                form.reset();
+                refresh();
+                return open(full);
+              })
+              .catch((err: Error) => setError(err.message));
+          }}
+        >
+          <input className="input" style={{ width: 170, height: 26 }} name="file" placeholder="New file" aria-label="New file name" />
+          <button className="btn btn-sm">
+            <Plus size={14} />
+            New file
           </button>
         </form>
         <label className="btn btn-sm" style={{ cursor: "pointer" }}>
@@ -445,12 +513,34 @@ function Files({ name }: { name: string }) {
               {entries.map((entry) => {
                 const full = path ? `${path}/${entry.name}` : entry.name;
                 return (
-                  <tr key={entry.name}>
+                  <tr
+                    key={entry.name}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setMenu({ x: e.clientX, y: e.clientY, entryName: entry.name, dir: entry.dir });
+                    }}
+                  >
                     <td>
                       <span className="row">
                         <span className="muted" style={{ display: "inline-flex" }}>
                           {entry.dir ? <Folder size={15} /> : <File size={15} />}
                         </span>
+                        {renaming === entry.name ? (
+                          <input
+                            className="input"
+                            style={{ height: 24 }}
+                            autoFocus
+                            value={renameValue}
+                            aria-label={`Rename ${entry.name}`}
+                            onFocus={(e) => e.currentTarget.select()}
+                            onChange={(e) => setRenameValue(e.target.value)}
+                            onBlur={() => commitRename(entry.name)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") commitRename(entry.name);
+                              if (e.key === "Escape") setRenaming("");
+                            }}
+                          />
+                        ) : (
                         <button
                           className="link"
                           style={{ background: "transparent", border: 0, padding: 0, font: "inherit", cursor: "pointer", color: entry.dir ? "var(--text)" : "var(--text-secondary)" }}
@@ -461,6 +551,7 @@ function Files({ name }: { name: string }) {
                         >
                           {entry.name}
                         </button>
+                        )}
                       </span>
                     </td>
                     <td className="num mono">{entry.dir ? "—" : bytes(entry.size)}</td>
@@ -480,6 +571,61 @@ function Files({ name }: { name: string }) {
               })}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {menu && (
+        <div
+          role="menu"
+          onClick={(e) => e.stopPropagation()}
+          onContextMenu={(e) => e.preventDefault()}
+          style={{
+            position: "fixed",
+            top: Math.min(menu.y, window.innerHeight - 130),
+            left: Math.min(menu.x, window.innerWidth - 170),
+            zIndex: 1000,
+            minWidth: 150,
+            padding: 4,
+            display: "grid",
+            gap: 2,
+            background: "var(--surface, #1c1c1f)",
+            border: "1px solid var(--border)",
+            borderRadius: 8,
+            boxShadow: "0 8px 24px rgba(0,0,0,.35)",
+          }}
+        >
+          <button
+            role="menuitem"
+            className="btn btn-sm btn-ghost"
+            style={{ justifyContent: "flex-start" }}
+            onClick={() => {
+              const full = path ? `${path}/${menu.entryName}` : menu.entryName;
+              setMenu(null);
+              if (menu.dir) setPath(full);
+              else void open(full);
+            }}
+          >
+            {menu.dir ? "Open folder" : "Edit"}
+          </button>
+          <button role="menuitem" className="btn btn-sm btn-ghost" style={{ justifyContent: "flex-start" }} onClick={() => startRename(menu.entryName)}>
+            Rename
+          </button>
+          <button
+            role="menuitem"
+            className="btn btn-sm btn-ghost"
+            style={{ justifyContent: "flex-start" }}
+            onClick={() => {
+              const full = path ? `${path}/${menu.entryName}` : menu.entryName;
+              setMenu(null);
+              if (window.confirm(`Delete ${menu.entryName}?`)) {
+                api.deleteFile(name, full)
+                  .then(refresh)
+                  .catch((err: Error) => setError(err.message));
+              }
+            }}
+          >
+            Delete
+          </button>
         </div>
       )}
 
