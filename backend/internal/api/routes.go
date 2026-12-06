@@ -693,15 +693,24 @@ func (a *App) publish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.TLS {
-		wait := 5 * time.Second
-		if result.Cloudflare {
-			wait = 40 * time.Second
+		// With a Cloudflare token the certificate is issued via DNS-01, which
+		// needs no HTTP routing. Without one, pre-check the HTTP-01 path.
+		token := strings.TrimSpace(settings.CloudflareToken)
+		var preErr string
+		if token == "" {
+			wait := 5 * time.Second
+			if result.Cloudflare {
+				wait = 40 * time.Second
+			}
+			if !domain.WaitForDNS(body.Hostname, wait) {
+				preErr = "no DNS record resolves for " + body.Hostname + "; create an A record pointing to this server (or set a Cloudflare token in Settings), then publish again to get a certificate"
+			} else if err := domain.CheckChallenge(body.Hostname); err != nil {
+				preErr = err.Error()
+			}
 		}
-		if !domain.WaitForDNS(body.Hostname, wait) {
-			result.Warnings = append(result.Warnings, "no DNS record resolves for "+body.Hostname+"; create an A record pointing to this server (or enable Cloudflare DNS with a token and public IP in Settings), then publish again to get a certificate")
-		} else if err := domain.CheckChallenge(body.Hostname); err != nil {
-			result.Warnings = append(result.Warnings, err.Error())
-		} else if err := domain.EnsureCert(body.Hostname, settings.AcmeEmail); err != nil {
+		if preErr != "" {
+			result.Warnings = append(result.Warnings, preErr)
+		} else if err := domain.EnsureCert(body.Hostname, settings.AcmeEmail, token); err != nil {
 			result.Warnings = append(result.Warnings, err.Error())
 		} else if err := domain.ApplyNginx(a.cfg.NginxAvailable, a.cfg.NginxEnabled, st.Name, next); err != nil {
 			result.Warnings = append(result.Warnings, err.Error())

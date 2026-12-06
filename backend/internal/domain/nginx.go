@@ -252,14 +252,28 @@ func CheckChallenge(hostname string) error {
 		hostname, resp.StatusCode, loc, via, AcmeWebroot)
 }
 
-func EnsureCert(hostname, email string) error {
-	if _, err := os.Stat(filepath.Join("/etc/letsencrypt/live", hostname, "fullchain.pem")); err == nil {
+// EnsureCert obtains a certificate. With a Cloudflare token it uses DNS-01
+// (independent of HTTP routing, works behind the Cloudflare proxy); otherwise
+// it falls back to the HTTP-01 webroot challenge.
+func EnsureCert(hostname, email, cloudflareToken string) error {
+	if certExists(hostname) {
 		return nil
 	}
-	if err := os.MkdirAll(AcmeWebroot, 0o755); err != nil {
-		return err
+	var args []string
+	if cloudflareToken != "" {
+		creds := "/etc/letsencrypt/cloudflare.ini"
+		if err := os.WriteFile(creds, []byte("dns_cloudflare_api_token = "+cloudflareToken+"\n"), 0o600); err != nil {
+			return err
+		}
+		_ = os.Chmod(creds, 0o600)
+		args = []string{"certonly", "--dns-cloudflare", "--dns-cloudflare-credentials", creds,
+			"--dns-cloudflare-propagation-seconds", "30", "-d", hostname, "--non-interactive", "--agree-tos", "--keep-until-expiring"}
+	} else {
+		if err := os.MkdirAll(AcmeWebroot, 0o755); err != nil {
+			return err
+		}
+		args = []string{"certonly", "--webroot", "-w", AcmeWebroot, "-d", hostname, "--non-interactive", "--agree-tos", "--keep-until-expiring"}
 	}
-	args := []string{"certonly", "--webroot", "-w", AcmeWebroot, "-d", hostname, "--non-interactive", "--agree-tos", "--keep-until-expiring"}
 	if email != "" {
 		args = append(args, "-m", email)
 	} else {
