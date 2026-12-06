@@ -1101,6 +1101,9 @@ function Settings({ stack }: { stack: Stack }) {
   const [desc, setDesc] = useState(stack.description);
   const [err, setErr] = useState("");
   const [saved, setSaved] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [resetErr, setResetErr] = useState("");
   useEffect(() => setDesc(stack.description), [stack.description]);
 
   const save = useMutation({
@@ -1140,6 +1143,41 @@ function Settings({ stack }: { stack: Stack }) {
         </div>
         {err && <Notice kind="err">{err}</Notice>}
       </form>
+
+      <div className="panel panel-pad" style={{ marginTop: 16 }}>
+        <h2 className="section-title">Danger zone</h2>
+        <p className="desc muted" style={{ fontSize: 12.5 }}>
+          Runs <span className="mono">docker compose down -v</span>: removes the containers, networks and all named volumes (such as database data). Files in the stack directory are kept. Start the stack again afterwards to recreate everything with the current <span className="mono">.env</span>.
+        </p>
+        <button className="btn btn-danger" disabled={resetting} onClick={() => setConfirmReset(true)}>
+          {resetting ? <Spinner /> : <Trash />}
+          {resetting ? "Resetting…" : "Reset stack (down -v)"}
+        </button>
+        {resetErr && <Notice kind="err">{resetErr}</Notice>}
+      </div>
+      <ConfirmDialog
+        open={confirmReset}
+        danger
+        title={`Reset ${stack.name}?`}
+        body="All containers and named volumes (including database data) will be deleted. Stack files are kept. This cannot be undone."
+        confirmLabel="Reset stack"
+        pending={resetting}
+        onConfirm={() => {
+          setResetting(true);
+          setResetErr("");
+          api.power(stack.name, "reset")
+            .then(() => {
+              qc.invalidateQueries({ queryKey: ["stacks"] });
+              qc.invalidateQueries({ queryKey: ["stack", stack.name] });
+            })
+            .catch((e: Error) => setResetErr(e.message))
+            .finally(() => {
+              setResetting(false);
+              setConfirmReset(false);
+            });
+        }}
+        onCancel={() => setConfirmReset(false)}
+      />
 
       <div className="panel panel-pad" style={{ marginTop: 16 }}>
         <h2 className="section-title">Details</h2>

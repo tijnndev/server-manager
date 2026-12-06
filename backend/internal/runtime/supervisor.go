@@ -391,6 +391,9 @@ func actionSteps(dir, file, action string) ([][]string, time.Duration, error) {
 			args = append(args, names...)
 		}
 		return [][]string{args}, 2 * time.Minute, nil
+	case "reset":
+		// Removes containers, networks and named volumes (data is deleted).
+		return [][]string{{"down", "-v", "--remove-orphans"}}, 3 * time.Minute, nil
 	case "rebuild":
 		build := []string{"build"}
 		if dockerfileBuildsApp(dir) {
@@ -448,7 +451,7 @@ func containsArg(args []string, want string) bool {
 
 func (s *Supervisor) mark(project, action string) {
 	status := "running"
-	if action == "stop" {
+	if action == "stop" || action == "reset" {
 		status = "exited"
 	}
 	s.mu.Lock()

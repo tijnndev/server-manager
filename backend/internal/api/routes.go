@@ -433,19 +433,19 @@ func (a *App) power(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) perform(ctx context.Context, user model.User, st model.Stack, action string) error {
-	if action == "stop" {
+	if action == "stop" || action == "reset" {
 		a.sup.SetDesired(st.Name, "stopped")
 	}
 	err := a.sup.Apply(st.Name, st.Dir, action)
 	if err != nil {
-		if action == "stop" {
+		if action == "stop" || action == "reset" {
 			a.sup.SetDesired(st.Name, st.Desired)
 		}
 		a.store.AddActivity(ctx, user.ID, st.Name, action, err.Error())
 		return err
 	}
 	desired := "running"
-	if action == "stop" {
+	if action == "stop" || action == "reset" {
 		desired = "stopped"
 	}
 	if err := a.store.SetDesired(ctx, st.ID, desired); err != nil {
