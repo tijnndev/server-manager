@@ -669,7 +669,15 @@ func (a *App) publish(w http.ResponseWriter, r *http.Request) {
 	settings, _ := a.store.GetSettings(r.Context())
 	recordID := ""
 	if body.Cloudflare {
-		id, err := domain.EnsureRecord(settings.CloudflareToken, body.Hostname, settings.PublicIP, true)
+		ip := strings.TrimSpace(settings.PublicIP)
+		if ip == "" {
+			if detected, derr := domain.DetectPublicIP(); derr == nil {
+				ip = detected
+			} else {
+				result.Warnings = append(result.Warnings, derr.Error()+" - set it in Settings")
+			}
+		}
+		id, err := domain.EnsureRecord(settings.CloudflareToken, body.Hostname, ip, true)
 		if err != nil {
 			result.Warnings = append(result.Warnings, err.Error())
 		} else {
@@ -685,7 +693,13 @@ func (a *App) publish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.TLS {
-		if err := domain.EnsureCert(body.Hostname, settings.AcmeEmail); err != nil {
+		wait := 5 * time.Second
+		if result.Cloudflare {
+			wait = 40 * time.Second
+		}
+		if !domain.WaitForDNS(body.Hostname, wait) {
+			result.Warnings = append(result.Warnings, "no DNS record resolves for "+body.Hostname+"; create an A record pointing to this server (or enable Cloudflare DNS with a token and public IP in Settings), then publish again to get a certificate")
+		} else if err := domain.EnsureCert(body.Hostname, settings.AcmeEmail); err != nil {
 			result.Warnings = append(result.Warnings, err.Error())
 		} else if err := domain.ApplyNginx(a.cfg.NginxAvailable, a.cfg.NginxEnabled, st.Name, next); err != nil {
 			result.Warnings = append(result.Warnings, err.Error())

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -18,6 +19,41 @@ func ZoneName(domain string) string {
 		return strings.Join(parts[len(parts)-2:], ".")
 	}
 	return domain
+}
+
+// DetectPublicIP asks external services for this host's public IPv4 address.
+func DetectPublicIP() (string, error) {
+	client := &http.Client{Timeout: 8 * time.Second}
+	var last error
+	for _, u := range []string{"https://api.ipify.org", "https://ipv4.icanhazip.com", "https://ifconfig.me/ip"} {
+		resp, err := client.Get(u)
+		if err != nil {
+			last = err
+			continue
+		}
+		b, err := io.ReadAll(io.LimitReader(resp.Body, 64))
+		resp.Body.Close()
+		ip := strings.TrimSpace(string(b))
+		if err == nil && resp.StatusCode == 200 && net.ParseIP(ip) != nil && !strings.Contains(ip, ":") {
+			return ip, nil
+		}
+		last = fmt.Errorf("unexpected response from %s", u)
+	}
+	return "", fmt.Errorf("could not detect public IP: %v", last)
+}
+
+// WaitForDNS polls until hostname resolves, so certbot is not run against NXDOMAIN.
+func WaitForDNS(hostname string, wait time.Duration) bool {
+	deadline := time.Now().Add(wait)
+	for {
+		if addrs, err := net.LookupHost(hostname); err == nil && len(addrs) > 0 {
+			return true
+		}
+		if time.Now().After(deadline) {
+			return false
+		}
+		time.Sleep(3 * time.Second)
+	}
 }
 
 func EnsureRecord(token, hostname, ip string, proxied bool) (string, error) {
