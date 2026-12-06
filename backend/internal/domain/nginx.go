@@ -2,6 +2,8 @@ package domain
 
 import (
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -206,6 +208,48 @@ func sighup(path string) error {
 		return err
 	}
 	return proc.Signal(syscall.SIGHUP)
+}
+
+// CheckChallenge writes a test file into the ACME webroot and fetches it over
+// plain HTTP via the public hostname, exactly like Let's Encrypt would. The
+// returned error explains what answered instead (status, Server header,
+// Cloudflare ray id) so misrouting is visible before certbot runs.
+func CheckChallenge(hostname string) error {
+	dir := filepath.Join(AcmeWebroot, ".well-known", "acme-challenge")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	token := fmt.Sprintf("sm-check-%d", time.Now().UnixNano())
+	path := filepath.Join(dir, token)
+	if err := os.WriteFile(path, []byte(token), 0o644); err != nil {
+		return err
+	}
+	defer os.Remove(path)
+	client := &http.Client{
+		Timeout: 10 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	resp, err := client.Get("http://" + hostname + "/.well-known/acme-challenge/" + token)
+	if err != nil {
+		return fmt.Errorf("challenge self-check: cannot reach http://%s (%v)", hostname, err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 256))
+	if resp.StatusCode == http.StatusOK && strings.TrimSpace(string(b)) == token {
+		return nil
+	}
+	via := resp.Header.Get("Server")
+	if ray := resp.Header.Get("CF-RAY"); ray != "" {
+		via += " (Cloudflare ray " + ray + ")"
+	}
+	loc := ""
+	if l := resp.Header.Get("Location"); l != "" {
+		loc = ", redirects to " + l
+	}
+	return fmt.Errorf("challenge self-check: http://%s/.well-known/acme-challenge/ answered %d%s from %q instead of the panel's nginx; check that this host's nginx serves %s and that Cloudflare/DNS point to this server",
+		hostname, resp.StatusCode, loc, via, AcmeWebroot)
 }
 
 func EnsureCert(hostname, email string) error {
