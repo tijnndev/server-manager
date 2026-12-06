@@ -153,6 +153,18 @@ func reloadNginx() error {
 	if err2 == nil {
 		return nil
 	}
+	// Empty/stale pid file: nginx is not running. Remove the stale pid file
+	// and start it, since the config already passed nginx -t.
+	if strings.Contains(string(out), "invalid PID") {
+		_ = os.Remove("/run/nginx.pid")
+		if out3, err3 := exec.Command("nginx").CombinedOutput(); err3 == nil {
+			return nil
+		} else if _, errSD := exec.Command("systemctl", "restart", "nginx").CombinedOutput(); errSD == nil {
+			return nil
+		} else {
+			out = out3
+		}
+	}
 	msg := strings.TrimSpace(string(out2))
 	if msg == "" {
 		msg = strings.TrimSpace(string(out))

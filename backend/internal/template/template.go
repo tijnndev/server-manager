@@ -1,6 +1,8 @@
 package template
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -19,6 +21,9 @@ type Service struct {
 	Name         string            `yaml:"name" json:"name"`
 	Image        string            `yaml:"image,omitempty" json:"image,omitempty"`
 	Build        bool              `yaml:"build,omitempty" json:"build,omitempty"`
+	Context      string            `yaml:"context,omitempty" json:"context,omitempty"`
+	BuildArgs    map[string]string `yaml:"buildArgs,omitempty" json:"buildArgs,omitempty"`
+	EnvFile      []string          `yaml:"envFile,omitempty" json:"envFile,omitempty"`
 	Script       string            `yaml:"script,omitempty" json:"script,omitempty"`
 	Command      []string          `yaml:"command,omitempty" json:"command,omitempty"`
 	Workdir      string            `yaml:"workdir,omitempty" json:"workdir,omitempty"`
@@ -32,14 +37,15 @@ type Service struct {
 }
 
 type Template struct {
-	ID          string         `yaml:"id" json:"id"`
-	Name        string         `yaml:"name" json:"name"`
-	Description string         `yaml:"description" json:"description"`
-	Dockerfile  string         `yaml:"dockerfile,omitempty" json:"dockerfile,omitempty"`
-	Fields      []Field        `yaml:"fields,omitempty" json:"fields,omitempty"`
-	Services    []Service      `yaml:"services" json:"services"`
-	Volumes     map[string]any `yaml:"volumes,omitempty" json:"volumes,omitempty"`
-	Raw         string         `yaml:"-" json:"yaml,omitempty"`
+	ID          string            `yaml:"id" json:"id"`
+	Name        string            `yaml:"name" json:"name"`
+	Description string            `yaml:"description" json:"description"`
+	Dockerfile  string            `yaml:"dockerfile,omitempty" json:"dockerfile,omitempty"`
+	Fields      []Field           `yaml:"fields,omitempty" json:"fields,omitempty"`
+	Services    []Service         `yaml:"services" json:"services"`
+	Volumes     map[string]any    `yaml:"volumes,omitempty" json:"volumes,omitempty"`
+	Files       map[string]string `yaml:"files,omitempty" json:"files,omitempty"`
+	Raw         string            `yaml:"-" json:"yaml,omitempty"`
 }
 
 type Spec struct {
@@ -104,6 +110,17 @@ func Render(t Template, overrides map[string]string, ports map[string]int) ([]by
 			cs.Build = "."
 			cs.Image = ""
 		}
+		if svc.Context != "" {
+			if len(svc.BuildArgs) > 0 {
+				cs.Build = map[string]any{"context": svc.Context, "args": svc.BuildArgs}
+			} else {
+				cs.Build = svc.Context
+			}
+			cs.Image = ""
+		}
+		if len(svc.EnvFile) > 0 {
+			cs.EnvFile = svc.EnvFile
+		}
 		if script != "" {
 			cs.Command = []string{"sh", "-c", script}
 		} else if len(svc.Command) > 0 {
@@ -144,7 +161,8 @@ type composeFile struct {
 
 type composeSvc struct {
 	Image       string            `yaml:"image,omitempty"`
-	Build       string            `yaml:"build,omitempty"`
+	Build       any               `yaml:"build,omitempty"`
+	EnvFile     []string          `yaml:"env_file,omitempty"`
 	WorkingDir  string            `yaml:"working_dir,omitempty"`
 	Command     []string          `yaml:"command,omitempty"`
 	Ports       []string          `yaml:"ports,omitempty"`
@@ -152,6 +170,47 @@ type composeSvc struct {
 	Environment map[string]string `yaml:"environment,omitempty"`
 	DependsOn   []string          `yaml:"depends_on,omitempty"`
 	Restart     string            `yaml:"restart,omitempty"`
+}
+
+// RenderFiles returns the extra project files of a template (relative path ->
+// content). `{{secret:NAME}}` placeholders are replaced with a random hex
+// value, identical for every occurrence of the same NAME.
+func RenderFiles(t Template) (map[string]string, error) {
+	secrets := map[string]string{}
+	out := map[string]string{}
+	for path, body := range t.Files {
+		clean := filepath.ToSlash(filepath.Clean(path))
+		if clean == "." || clean == ".." || strings.HasPrefix(clean, "../") || strings.HasPrefix(clean, "/") || filepath.IsAbs(path) {
+			return nil, fmt.Errorf("invalid template file path %q", path)
+		}
+		var b strings.Builder
+		rest := body
+		for {
+			i := strings.Index(rest, "{{secret:")
+			if i < 0 {
+				b.WriteString(rest)
+				break
+			}
+			j := strings.Index(rest[i:], "}}")
+			if j < 0 {
+				b.WriteString(rest)
+				break
+			}
+			name := rest[i+len("{{secret:") : i+j]
+			if _, ok := secrets[name]; !ok {
+				buf := make([]byte, 24)
+				if _, err := rand.Read(buf); err != nil {
+					return nil, err
+				}
+				secrets[name] = hex.EncodeToString(buf)
+			}
+			b.WriteString(rest[:i])
+			b.WriteString(secrets[name])
+			rest = rest[i+j+2:]
+		}
+		out[clean] = b.String()
+	}
+	return out, nil
 }
 
 func LoadDir(dir string) (map[string]string, error) {

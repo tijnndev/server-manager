@@ -260,6 +260,28 @@ func (a *App) writeTemplate(w http.ResponseWriter, r *http.Request, user model.U
 			return
 		}
 	}
+	extraFiles, err := template.RenderFiles(tpl)
+	if err == nil {
+		for rel, body := range extraFiles {
+			target := filepath.Join(dir, filepath.FromSlash(rel))
+			if err = os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+				break
+			}
+			mode := os.FileMode(0o644)
+			if filepath.Base(rel) == ".env" {
+				mode = 0o600
+			}
+			if err = os.WriteFile(target, []byte(body), mode); err != nil {
+				break
+			}
+		}
+	}
+	if err != nil {
+		a.alloc.Unlock()
+		_ = os.RemoveAll(dir)
+		writeErr(w, 500, err.Error())
+		return
+	}
 	err = a.persistStack(r.Context(), user, name, "template", templateID, description, dir, specs)
 	a.alloc.Unlock()
 	if err != nil {
