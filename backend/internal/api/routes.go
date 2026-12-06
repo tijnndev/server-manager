@@ -754,6 +754,51 @@ func (a *App) unpublish(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
+func (a *App) getNginx(w http.ResponseWriter, r *http.Request) {
+	user, ok := a.require(w, r)
+	if !ok {
+		return
+	}
+	st, ok := a.openStack(w, r, user)
+	if !ok || !a.ownerOr(w, user, st) {
+		return
+	}
+	content, err := domain.ReadSite(a.cfg.NginxAvailable, st.Name)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]string{"content": content, "path": domain.SitePath(a.cfg.NginxAvailable, st.Name)})
+}
+
+func (a *App) putNginx(w http.ResponseWriter, r *http.Request) {
+	user, ok := a.require(w, r)
+	if !ok {
+		return
+	}
+	st, ok := a.openStack(w, r, user)
+	if !ok || !a.ownerOr(w, user, st) {
+		return
+	}
+	var body struct {
+		Content string `json:"content"`
+	}
+	if err := readJSON(w, r, &body); err != nil {
+		writeErr(w, 400, "invalid json")
+		return
+	}
+	if strings.TrimSpace(body.Content) == "" {
+		writeErr(w, 400, "config must not be empty")
+		return
+	}
+	if err := domain.SaveSite(a.cfg.NginxAvailable, a.cfg.NginxEnabled, st.Name, body.Content); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	a.store.AddActivity(r.Context(), user.ID, st.Name, "nginx-edit", "")
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
 func (a *App) listSchedules(w http.ResponseWriter, r *http.Request) {
 	user, ok := a.require(w, r)
 	if !ok {

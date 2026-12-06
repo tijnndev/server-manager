@@ -131,6 +131,9 @@ export const api = {
       error?: string;
     }>(`/api/stacks/${name}/git`),
   gitPull: (name: string) => req<{ output: string }>(`/api/stacks/${name}/git/pull`, { method: "POST" }),
+  nginxConfig: (name: string) => req<{ content: string; path: string }>(`/api/stacks/${name}/nginx`),
+  saveNginxConfig: (name: string, content: string) =>
+    req(`/api/stacks/${name}/nginx`, { method: "PUT", body: JSON.stringify({ content }) }),
   gitUnlink: (name: string) => req(`/api/stacks/${name}/git`, { method: "DELETE" }),
   gitClone: (name: string, url: string) =>
     req<{ output: string }>(`/api/stacks/${name}/git/clone`, { method: "POST", body: JSON.stringify({ url }) }),

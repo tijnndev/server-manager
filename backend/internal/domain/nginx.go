@@ -125,13 +125,35 @@ func ApplyNginx(available, enabled, stack string, domains []model.Domain) error 
 		_ = os.Remove(path)
 		return reloadNginx()
 	}
+	return SaveSite(available, enabled, stack, Render(domains))
+}
+
+// ReadSite returns the current nginx site config of a stack ("" if none).
+func ReadSite(available, stack string) (string, error) {
+	b, err := os.ReadFile(SitePath(available, stack))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return "", nil
+		}
+		return "", err
+	}
+	return string(b), nil
+}
+
+// SaveSite writes the site config, validates it with `nginx -t` (restoring the
+// previous version on failure) and reloads nginx.
+func SaveSite(available, enabled, stack, next string) error {
+	if err := hostNginxConnected(); err != nil {
+		return err
+	}
+	path := SitePath(available, stack)
+	link := filepath.Join(enabled, stack)
 	if err := os.MkdirAll(available, 0o755); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(enabled, 0o755); err != nil {
 		return err
 	}
-	next := Render(domains)
 	prev, _ := os.ReadFile(path)
 	if err := os.WriteFile(path, []byte(next), 0o644); err != nil {
 		return err

@@ -818,9 +818,72 @@ function Domains({ name, stack }: { name: string; stack: Stack }) {
   const [warnings, setWarnings] = useState<string[]>([]);
   const [publishing, setPublishing] = useState(false);
   const refresh = () => qc.invalidateQueries({ queryKey: ["domains", name] });
+  const [nginxOpen, setNginxOpen] = useState(false);
+  const [nginxText, setNginxText] = useState("");
+  const [nginxPath, setNginxPath] = useState("");
+  const [nginxErr, setNginxErr] = useState("");
+  const [nginxSaving, setNginxSaving] = useState(false);
+  const openNginx = async () => {
+    setNginxErr("");
+    try {
+      const res = await api.nginxConfig(name);
+      setNginxText(res.content);
+      setNginxPath(res.path);
+      setNginxOpen(true);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+  const saveNginx = () => {
+    setNginxSaving(true);
+    setNginxErr("");
+    api.saveNginxConfig(name, nginxText)
+      .then(() => setNginxOpen(false))
+      .catch((err: Error) => setNginxErr(err.message))
+      .finally(() => setNginxSaving(false));
+  };
+  useEffect(() => {
+    if (!nginxOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setNginxOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [nginxOpen]);
 
   return (
     <div>
+      {nginxOpen && (
+        <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && setNginxOpen(false)}>
+          <div className="dialog" role="dialog" aria-modal="true" aria-label="Edit nginx configuration" style={{ width: "min(900px, 94vw)", maxWidth: "94vw" }}>
+            <h2>Edit nginx configuration</h2>
+            <div className="dlg-body">
+              <span className="mono" style={{ fontSize: 12 }}>{nginxPath}</span>
+              <p className="muted" style={{ fontSize: 12, margin: "6px 0 0" }}>
+                Saving validates with nginx -t and reloads nginx. If validation fails, the previous config is restored. Publishing or removing a domain regenerates this file and overwrites manual edits.
+              </p>
+            </div>
+            <textarea
+              className="input mono"
+              style={{ width: "100%", minHeight: 380, fontSize: 12, whiteSpace: "pre", resize: "vertical" }}
+              spellCheck={false}
+              value={nginxText}
+              onChange={(e) => setNginxText(e.target.value)}
+              aria-label="nginx configuration"
+            />
+            {nginxErr && <Notice kind="err">{nginxErr}</Notice>}
+            <div className="row" style={{ justifyContent: "flex-end", marginTop: 12 }}>
+              <button className="btn" onClick={() => setNginxOpen(false)} disabled={nginxSaving}>
+                Cancel
+              </button>
+              <button className="btn btn-primary" onClick={saveNginx} disabled={nginxSaving || !nginxText.trim()}>
+                {nginxSaving ? <Spinner /> : <Check />}
+                Save &amp; reload
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <form
         className="panel panel-pad"
         onSubmit={(e) => {
@@ -910,6 +973,9 @@ function Domains({ name, stack }: { name: string; stack: Stack }) {
                     </td>
                     <td>
                       <span className="row" style={{ justifyContent: "flex-end" }}>
+                        <button className="btn btn-sm" onClick={() => void openNginx()}>
+                          Edit
+                        </button>
                         <InlineConfirm label="Remove" onConfirm={() => api.unpublish(name, domain.hostname).then(refresh)} />
                       </span>
                     </td>
