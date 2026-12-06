@@ -85,7 +85,9 @@ func (a *App) checkoutUnborn(dir string) (string, error) {
 	if out, err := a.runGitTimeout(dir, 2*time.Minute, "fetch", "origin"); err != nil {
 		return out, err
 	}
-	return a.runGit(dir, "checkout", "-B", branch, "--track", "origin/"+branch)
+	// -f: with no commits, untracked files from a template scaffold may clash
+	// with tracked remote files; the remote version wins. Other files are kept.
+	return a.runGit(dir, "checkout", "-f", "-B", branch, "--track", "origin/"+branch)
 }
 
 func (a *App) syncOrigin(dir string) (string, error) {
