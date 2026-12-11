@@ -224,8 +224,15 @@ button:focus-visible {
   flex-direction: column;
   padding: 12px 10px;
   gap: 2px;
-  overflow-y: auto;
   overflow-x: hidden;
+}
+
+.side-nav {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .side-head {

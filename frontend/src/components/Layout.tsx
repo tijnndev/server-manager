@@ -69,16 +69,18 @@ export function Layout() {
           </button>
         </div>
 
-        <div className="nav-label">Operate</div>
-        <NavItem to="/" end icon={<Layers size={16} />} label="Stacks" collapsed={collapsed} />
-        <NavItem to="/activity" icon={<Pulse size={16} />} label="Activity" collapsed={collapsed} />
+        <div className="side-nav">
+          <div className="nav-label">Operate</div>
+          <NavItem to="/" end icon={<Layers size={16} />} label="Stacks" collapsed={collapsed} />
+          <NavItem to="/activity" icon={<Pulse size={16} />} label="Activity" collapsed={collapsed} />
 
-        <div className="nav-label">Configure</div>
-        <NavItem to="/templates" icon={<FileCode size={16} />} label="Templates" collapsed={collapsed} />
-        <NavItem to="/mail" icon={<Mail size={16} />} label="Mail" collapsed={collapsed} />
-        {me.data?.role === "admin" && (
-          <NavItem to="/settings" icon={<Sliders size={16} />} label="Settings" collapsed={collapsed} />
-        )}
+          <div className="nav-label">Configure</div>
+          <NavItem to="/templates" icon={<FileCode size={16} />} label="Templates" collapsed={collapsed} />
+          <NavItem to="/mail" icon={<Mail size={16} />} label="Mail" collapsed={collapsed} />
+          {me.data?.role === "admin" && (
+            <NavItem to="/settings" icon={<Sliders size={16} />} label="Settings" collapsed={collapsed} />
+          )}
+        </div>
 
         <div className="side-foot">
           <div className="user-chip" data-tip={collapsed ? me.data?.username : undefined}>
