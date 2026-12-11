@@ -364,7 +364,9 @@ button:focus-visible {
 }
 
 .app.collapsed .side-head {
+  flex-direction: column;
   justify-content: center;
+  gap: 8px;
   padding: 4px 0 14px;
 }
 
