@@ -770,6 +770,8 @@ button:focus-visible {
   align-items: center;
   gap: 2px;
   padding: 3px;
+  max-width: 100%;
+  overflow-x: auto;
   background: var(--surface-1);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -781,6 +783,7 @@ button:focus-visible {
   gap: 7px;
   height: 30px;
   padding: 0 13px;
+  flex-shrink: 0;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
