@@ -168,6 +168,8 @@ export const api = {
     req("/api/users", { method: "POST", body: JSON.stringify({ username, password, role }) }),
   updateUser: (id: number, body: { role?: string; password?: string }) =>
     req<User>(`/api/users/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  changePassword: (current: string, password: string) =>
+    req("/api/auth/password", { method: "POST", body: JSON.stringify({ current, password }) }),
   deleteUser: (id: number) => req(`/api/users/${id}`, { method: "DELETE" }),
   mail: () => req<{ users: string[]; error?: string }>("/api/mail"),
   createMail: (email: string, password: string) =>

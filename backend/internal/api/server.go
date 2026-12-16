@@ -71,6 +71,7 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("POST /api/auth/login", a.login)
 	mux.HandleFunc("POST /api/auth/logout", a.logout)
 	mux.HandleFunc("GET /api/auth/me", a.me)
+	mux.HandleFunc("POST /api/auth/password", a.changeOwnPassword)
 	mux.HandleFunc("GET /api/stacks", a.listStacks)
 	mux.HandleFunc("POST /api/stacks", a.createStack)
 	mux.HandleFunc("GET /api/stacks/{name}", a.getStack)

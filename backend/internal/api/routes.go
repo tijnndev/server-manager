@@ -1098,6 +1098,47 @@ func (a *App) createUser(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 201, created)
 }
 
+// changeOwnPassword lets any signed-in user change their own password after
+// proving they know the current one. Other sessions of the user are ended.
+func (a *App) changeOwnPassword(w http.ResponseWriter, r *http.Request) {
+	user, ok := a.require(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		Current  string `json:"current"`
+		Password string `json:"password"`
+	}
+	if err := readJSON(w, r, &body); err != nil {
+		writeErr(w, 400, "invalid json")
+		return
+	}
+	_, hash, err := a.store.UserByUsername(r.Context(), user.Username)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	if !auth.CheckPassword(hash, body.Current) {
+		writeErr(w, 403, "current password is incorrect")
+		return
+	}
+	if len(body.Password) < 8 {
+		writeErr(w, 400, "new password must be at least 8 characters")
+		return
+	}
+	if body.Password == body.Current {
+		writeErr(w, 400, "new password must differ from the current one")
+		return
+	}
+	keep := auth.HashToken(auth.ReadCookie(r))
+	if err := a.store.SetPassword(r.Context(), user.ID, body.Password, keep); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	a.store.AddActivity(r.Context(), user.ID, "", "password", "")
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
 func (a *App) targetUser(w http.ResponseWriter, r *http.Request) (model.User, bool) {
 	id, err := strconv.Atoi(r.PathValue("id"))
 	if err != nil {

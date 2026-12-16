@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type User } from "../api";
+import { ChangePassword } from "../components/ChangePassword";
 import { ConfirmDialog, Empty, InlineConfirm, Notice, Pill, SkeletonRows } from "../components/ui";
 import { Plus, Sliders, Spinner, Users } from "../components/icons";
 
@@ -194,9 +195,11 @@ export function Settings() {
                     </td>
                     <td>
                       <span className="row" style={{ gap: 6, justifyContent: "flex-end" }}>
-                        <button className="btn btn-sm" onClick={() => { setPwError(""); setPwTarget(user); }}>
-                          Password
-                        </button>
+                        {!self && (
+                          <button className="btn btn-sm" onClick={() => { setPwError(""); setPwTarget(user); }}>
+                            Password
+                          </button>
+                        )}
                         {!self && (
                           <InlineConfirm
                             label="Delete"
@@ -255,6 +258,8 @@ export function Settings() {
         </div>
         {userError && <Notice kind="err">{userError}</Notice>}
       </form>
+
+      <ChangePassword />
     </div>
   );
 }

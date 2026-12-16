@@ -1471,6 +1471,105 @@ td .primary-link:hover {
   }
 }
 
+/* ============================================================
+   Change password + strength meter
+   ============================================================ */
+
+.pw-grid {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  align-items: start;
+}
+
+.input.input-invalid,
+.input.input-invalid:hover:not(:disabled) {
+  border-color: var(--danger);
+}
+
+.input.input-invalid:focus {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px var(--danger-surface);
+}
+
+.field .hint.hint-err {
+  color: var(--danger);
+}
+
+.field .hint.hint-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ok);
+}
+
+.strength {
+  --strength: var(--border-strong);
+  --strength-surface: transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.strength.lvl-0 { --strength: var(--danger); --strength-surface: var(--danger-surface); }
+.strength.lvl-1 { --strength: #e5794b; --strength-surface: rgba(229, 121, 75, 0.13); }
+.strength.lvl-2 { --strength: var(--warn); --strength-surface: var(--warn-surface); }
+.strength.lvl-3 { --strength: #7fc15a; --strength-surface: rgba(127, 193, 90, 0.13); }
+.strength.lvl-4 { --strength: var(--ok); --strength-surface: var(--ok-surface); }
+
+.strength-track {
+  position: relative;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+/* Quarter marks so the bar reads as stages as well as a continuous fill. */
+.strength-track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to right,
+    transparent calc(25% - 1px), var(--surface-1) calc(25% - 1px), var(--surface-1) 25%,
+    transparent 25%, transparent calc(50% - 1px), var(--surface-1) calc(50% - 1px), var(--surface-1) 50%,
+    transparent 50%, transparent calc(75% - 1px), var(--surface-1) calc(75% - 1px), var(--surface-1) 75%,
+    transparent 75%
+  );
+  pointer-events: none;
+}
+
+.strength-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--strength);
+  box-shadow: 0 0 10px var(--strength-surface);
+  transition: width 260ms var(--ease), background-color 260ms var(--ease);
+}
+
+.strength-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11.5px;
+}
+
+.strength-label {
+  font-weight: 600;
+  color: var(--strength);
+  transition: color 260ms var(--ease);
+}
+
+.strength.empty .strength-label {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.strength-tip {
+  color: var(--text-muted);
+  text-align: right;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
