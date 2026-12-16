@@ -89,6 +89,71 @@ func (s *Store) ListUsers(ctx context.Context) ([]model.User, error) {
 	return out, rows.Err()
 }
 
+func (s *Store) CountAdmins(ctx context.Context) (int, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM v2_users WHERE role = 'admin'`).Scan(&n)
+	return n, err
+}
+
+func (s *Store) SetRole(ctx context.Context, id int, role string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE v2_users SET role = ? WHERE id = ?`, role, id)
+	return err
+}
+
+// SetPassword replaces a user's password and ends their sessions, except the
+// session identified by keepTokenHash (pass "" to end all of them).
+func (s *Store) SetPassword(ctx context.Context, id int, password, keepTokenHash string) error {
+	hash, err := auth.HashPassword(password)
+	if err != nil {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `UPDATE v2_users SET password_hash = ? WHERE id = ?`, hash, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		var exists int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM v2_users WHERE id = ?`, id).Scan(&exists); err != nil {
+			return err
+		}
+		if exists == 0 {
+			return ErrNotFound
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM v2_sessions WHERE user_id = ? AND token_hash <> ?`, id, keepTokenHash); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// DeleteUser removes a user, their sessions and sub-user grants, and hands
+// the stacks they own to newOwnerID.
+func (s *Store) DeleteUser(ctx context.Context, id, newOwnerID int) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `UPDATE v2_stacks SET owner_id = ? WHERE owner_id = ?`, newOwnerID, id); err != nil {
+		return err
+	}
+	for _, q := range []string{
+		`DELETE FROM v2_sessions WHERE user_id = ?`,
+		`DELETE FROM v2_subusers WHERE user_id = ?`,
+		`DELETE FROM v2_users WHERE id = ?`,
+	} {
+		if _, err := tx.ExecContext(ctx, q, id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 func (s *Store) CreateSession(ctx context.Context, userID int, tokenHash string, expires time.Time) error {
 	_, err := s.db.ExecContext(ctx, `INSERT INTO v2_sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)`, tokenHash, userID, expires)
 	return err

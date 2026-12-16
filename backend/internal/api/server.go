@@ -109,6 +109,8 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/settings", a.saveSettings)
 	mux.HandleFunc("GET /api/users", a.listUsers)
 	mux.HandleFunc("POST /api/users", a.createUser)
+	mux.HandleFunc("PATCH /api/users/{id}", a.updateUser)
+	mux.HandleFunc("DELETE /api/users/{id}", a.deleteUser)
 	mux.HandleFunc("GET /api/mail", a.listMail)
 	mux.HandleFunc("POST /api/mail", a.createMail)
 	mux.HandleFunc("POST /api/mail/delete", a.deleteMail)

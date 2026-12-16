@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"log/slog"
 	"net/http"
@@ -27,6 +28,13 @@ func main() {
 		log.Fatal(err)
 	}
 	defer conn.Close()
+	if len(os.Args) > 1 {
+		if err := runCommand(conn, os.Args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := db.Migrate(conn); err != nil {
 		log.Fatal(err)
 	}

@@ -100,6 +100,8 @@ otherwise GitHub/GitLab SSH URLs are rewritten to HTTPS and a GitHub token
 | PUT    | `/api/settings` | Save settings. Body `{discordWebhook, cloudflareToken, publicIP, acmeEmail, githubToken}`. Admin only. |
 | GET    | `/api/users`    | List users. Admin only. |
 | POST   | `/api/users`    | Create a user. Body `{username, password, role}`; `role` ∈ `admin`, `user`. Admin only. |
+| PATCH  | `/api/users/{id}` | Change a user's role and/or password. Body `{role?, password?}`. A password change ends the user's other sessions. You cannot demote yourself or the last admin. Admin only. |
+| DELETE | `/api/users/{id}` | Delete a user, their sessions and sub-user grants; their stacks move to the caller. Not allowed on yourself. Admin only. |
 | GET    | `/api/mail`     | List mail accounts. |
 | POST   | `/api/mail`     | Create a mail account. Body `{email, password}`. |
 | POST   | `/api/mail/delete`| Delete a mail account. Body `{email}`. |

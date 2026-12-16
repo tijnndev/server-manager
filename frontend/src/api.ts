@@ -166,6 +166,9 @@ export const api = {
   users: () => req<User[]>("/api/users"),
   createUser: (username: string, password: string, role: string) =>
     req("/api/users", { method: "POST", body: JSON.stringify({ username, password, role }) }),
+  updateUser: (id: number, body: { role?: string; password?: string }) =>
+    req<User>(`/api/users/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteUser: (id: number) => req(`/api/users/${id}`, { method: "DELETE" }),
   mail: () => req<{ users: string[]; error?: string }>("/api/mail"),
   createMail: (email: string, password: string) =>
     req("/api/mail", { method: "POST", body: JSON.stringify({ email, password }) }),

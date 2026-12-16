@@ -54,6 +54,14 @@ docker compose -f compose.yaml -f compose.nginx.yaml up -d --build
 Open `http://<your-server>:7101` and log in with the `ADMIN_USER` /
 `ADMIN_PASSWORD` from `.env`.
 
+`ADMIN_PASSWORD` is only used to create the first admin. To reset a password
+later from the server, pipe it into the `passwd` command (stdin, so it stays
+out of shell history and the process list):
+
+```sh
+docker compose exec -T panel server-manager passwd admin < /path/to/password-file
+```
+
 The `compose.nginx.yaml` overlay is required for domain publishing: it gives
 the panel access to the host nginx config directories, the Let's Encrypt
 certificates and the nginx pid file so it can validate and reload the host

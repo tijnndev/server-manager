@@ -1,7 +1,7 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "../api";
-import { Empty, Notice, Pill, SkeletonRows } from "../components/ui";
+import { api, type User } from "../api";
+import { ConfirmDialog, Empty, InlineConfirm, Notice, Pill, SkeletonRows } from "../components/ui";
 import { Plus, Sliders, Spinner, Users } from "../components/icons";
 
 export function Settings() {
@@ -20,6 +20,12 @@ export function Settings() {
   const [saved, setSaved] = useState(false);
   const [userError, setUserError] = useState("");
   const [creatingUser, setCreatingUser] = useState(false);
+  const me = useQuery({ queryKey: ["me"], queryFn: api.me });
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [rowError, setRowError] = useState("");
+  const [pwTarget, setPwTarget] = useState<User | null>(null);
+  const [pwPending, setPwPending] = useState(false);
+  const [pwError, setPwError] = useState("");
 
   useEffect(() => {
     if (!settings.data) return;
@@ -54,6 +60,31 @@ export function Settings() {
       })
       .catch((err: Error) => setUserError(err.message))
       .finally(() => setCreatingUser(false));
+  };
+
+  const run = (id: number, action: () => Promise<unknown>) => {
+    setRowError("");
+    setBusyId(id);
+    action()
+      .then(() => qc.invalidateQueries({ queryKey: ["users"] }))
+      .catch((err: Error) => setRowError(err.message))
+      .finally(() => setBusyId(null));
+  };
+
+  const closePw = useCallback(() => setPwTarget(null), []);
+
+  const changePassword = (value: string) => {
+    if (!pwTarget) return;
+    if (value.length < 8) {
+      setPwError("Password must be at least 8 characters");
+      return;
+    }
+    setPwError("");
+    setPwPending(true);
+    api.updateUser(pwTarget.id, { password: value })
+      .then(() => setPwTarget(null))
+      .catch((err: Error) => setPwError(err.message))
+      .finally(() => setPwPending(false));
   };
 
   return (
@@ -133,21 +164,71 @@ export function Settings() {
               <tr>
                 <th>Username</th>
                 <th style={{ width: 130 }}>Role</th>
+                <th style={{ width: 230, textAlign: "right" }}>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {(users.data ?? []).map((user) => (
-                <tr key={user.id}>
-                  <td>{user.username}</td>
-                  <td>
-                    <Pill tone={user.role === "admin" ? "info" : "off"}>{user.role}</Pill>
-                  </td>
-                </tr>
-              ))}
+              {(users.data ?? []).map((user) => {
+                const self = me.data?.id === user.id;
+                return (
+                  <tr key={user.id}>
+                    <td>
+                      {user.username}
+                      {self && <span className="hint" style={{ marginLeft: 8 }}>(you)</span>}
+                    </td>
+                    <td>
+                      {self ? (
+                        <Pill tone={user.role === "admin" ? "info" : "off"}>{user.role}</Pill>
+                      ) : (
+                        <select
+                          className="select"
+                          value={user.role}
+                          disabled={busyId === user.id}
+                          onChange={(e) => run(user.id, () => api.updateUser(user.id, { role: e.target.value }))}
+                          aria-label={`Role for ${user.username}`}
+                        >
+                          <option value="user">user</option>
+                          <option value="admin">admin</option>
+                        </select>
+                      )}
+                    </td>
+                    <td>
+                      <span className="row" style={{ gap: 6, justifyContent: "flex-end" }}>
+                        <button className="btn btn-sm" onClick={() => { setPwError(""); setPwTarget(user); }}>
+                          Password
+                        </button>
+                        {!self && (
+                          <InlineConfirm
+                            label="Delete"
+                            pending={busyId === user.id}
+                            onConfirm={() => run(user.id, () => api.deleteUser(user.id))}
+                          />
+                        )}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       )}
+      {rowError && <Notice kind="err">{rowError}</Notice>}
+      <p className="hint" style={{ marginTop: 6 }}>
+        Stacks owned by a deleted user are transferred to you.
+      </p>
+
+      <ConfirmDialog
+        open={pwTarget !== null}
+        title="Set a new password"
+        body={pwTarget ? <>Set a new password for <strong>{pwTarget.username}</strong>. Their other sessions are signed out.</> : ""}
+        confirmLabel="Update password"
+        input={{ type: "password", placeholder: "New password (min. 8 characters)" }}
+        pending={pwPending}
+        error={pwError}
+        onConfirm={changePassword}
+        onCancel={closePw}
+      />
 
       <form className="panel panel-pad" style={{ marginTop: 14 }} onSubmit={createUser}>
         <h2 className="section-title">Add user</h2>

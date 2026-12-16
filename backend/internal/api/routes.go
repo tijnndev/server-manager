@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -1095,6 +1096,114 @@ func (a *App) createUser(w http.ResponseWriter, r *http.Request) {
 	}
 	a.store.AddActivity(r.Context(), user.ID, "", "user", created.Username)
 	writeJSON(w, 201, created)
+}
+
+func (a *App) targetUser(w http.ResponseWriter, r *http.Request) (model.User, bool) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil {
+		writeErr(w, 400, "invalid user")
+		return model.User{}, false
+	}
+	target, err := a.store.UserByID(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) {
+		writeErr(w, 404, "user not found")
+		return model.User{}, false
+	}
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return model.User{}, false
+	}
+	return target, true
+}
+
+func (a *App) updateUser(w http.ResponseWriter, r *http.Request) {
+	user, ok := a.admin(w, r)
+	if !ok {
+		return
+	}
+	target, ok := a.targetUser(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		Role     *string `json:"role"`
+		Password *string `json:"password"`
+	}
+	if err := readJSON(w, r, &body); err != nil {
+		writeErr(w, 400, "invalid json")
+		return
+	}
+	if body.Role == nil && body.Password == nil {
+		writeErr(w, 400, "nothing to update")
+		return
+	}
+	if body.Role != nil {
+		role := *body.Role
+		if role != "admin" && role != "user" {
+			writeErr(w, 400, "role must be admin or user")
+			return
+		}
+		if target.Role == "admin" && role != "admin" {
+			if target.ID == user.ID {
+				writeErr(w, 409, "you cannot remove your own admin role")
+				return
+			}
+			n, err := a.store.CountAdmins(r.Context())
+			if err != nil {
+				writeErr(w, 500, err.Error())
+				return
+			}
+			if n <= 1 {
+				writeErr(w, 409, "cannot demote the last admin")
+				return
+			}
+		}
+	}
+	if body.Password != nil && len(*body.Password) < 8 {
+		writeErr(w, 400, "password must be at least 8 characters")
+		return
+	}
+	if body.Role != nil && *body.Role != target.Role {
+		if err := a.store.SetRole(r.Context(), target.ID, *body.Role); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		target.Role = *body.Role
+		a.store.AddActivity(r.Context(), user.ID, "", "user-role", target.Username+" "+target.Role)
+	}
+	if body.Password != nil {
+		keep := ""
+		if target.ID == user.ID {
+			keep = auth.HashToken(auth.ReadCookie(r))
+		}
+		if err := a.store.SetPassword(r.Context(), target.ID, *body.Password, keep); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		a.store.AddActivity(r.Context(), user.ID, "", "user-password", target.Username)
+	}
+	writeJSON(w, 200, target)
+}
+
+func (a *App) deleteUser(w http.ResponseWriter, r *http.Request) {
+	user, ok := a.admin(w, r)
+	if !ok {
+		return
+	}
+	target, ok := a.targetUser(w, r)
+	if !ok {
+		return
+	}
+	if target.ID == user.ID {
+		writeErr(w, 409, "you cannot delete your own account")
+		return
+	}
+	if err := a.store.DeleteUser(r.Context(), target.ID, user.ID); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	a.store.AddActivity(r.Context(), user.ID, "", "user-delete", target.Username)
+	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
 func (a *App) listMail(w http.ResponseWriter, r *http.Request) {
