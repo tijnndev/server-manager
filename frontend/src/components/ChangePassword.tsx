@@ -44,7 +44,7 @@ export function passwordStrength(pw: string): Strength {
 export function StrengthMeter({ password }: { password: string }) {
   const s = useMemo(() => passwordStrength(password), [password]);
   return (
-    <div className={`strength lvl-${s.level}${password ? "" : " empty"}`}>
+    <div className={`strength lvl-${s.level}${password ? "" : " is-idle"}`}>
       <div
         className="strength-track"
         role="meter"
@@ -126,6 +126,9 @@ export function ChangePassword() {
             aria-describedby="pw-strength"
             required
           />
+          <div id="pw-strength">
+            <StrengthMeter password={next} />
+          </div>
         </div>
         <div className="field">
           <span className="label" id="lbl-pw-confirm">Confirm new password</span>
@@ -147,12 +150,8 @@ export function ChangePassword() {
         </div>
       </div>
 
-      <div id="pw-strength" style={{ marginTop: 14 }}>
-        <StrengthMeter password={next} />
-      </div>
-
-      <div className="row" style={{ justifyContent: "space-between", marginTop: 14, gap: 12 }}>
-        <span className="hint">Your other sessions will be signed out.</span>
+      <div className="pw-foot">
+        <span className="pw-note">Your other sessions will be signed out.</span>
         <button className="btn btn-primary" disabled={!canSubmit}>
           {pending && <Spinner />}
           Update password

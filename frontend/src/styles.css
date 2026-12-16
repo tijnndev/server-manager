@@ -1560,7 +1560,7 @@ td .primary-link:hover {
   transition: color 260ms var(--ease);
 }
 
-.strength.empty .strength-label {
+.strength.is-idle .strength-label {
   font-weight: 500;
   color: var(--text-muted);
 }
@@ -1568,6 +1568,31 @@ td .primary-link:hover {
 .strength-tip {
   color: var(--text-muted);
   text-align: right;
+}
+
+.strength {
+  margin-top: 2px;
+}
+
+.strength-meta {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.pw-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.pw-note {
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 @media (prefers-reduced-motion: reduce) {
